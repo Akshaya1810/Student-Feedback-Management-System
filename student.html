@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Student Dashboard</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 0;
+            padding: 0;
+            background-color: #f5f5f5;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 2rem;
+        }
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 2rem;
+        }
+        .welcome {
+            font-size: 1.5rem;
+            color: #333;
+        }
+        .logout {
+            background-color: #f44336;
+            color: white;
+            border: none;
+            padding: 0.5rem 1rem;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+        .courses {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+            gap: 1rem;
+        }
+        .course-card {
+            background-color: white;
+            padding: 1rem;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+        .course-title {
+            font-size: 1.2rem;
+            margin-bottom: 0.5rem;
+            color: #333;
+        }
+        .course-info {
+            color: #666;
+            margin-bottom: 1rem;
+        }
+        .feedback-form {
+            margin-top: 1rem;
+        }
+        .rating {
+            margin-bottom: 1rem;
+        }
+        .rating label {
+            margin-right: 1rem;
+        }
+        textarea {
+            width: 100%;
+            padding: 0.5rem;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            margin-bottom: 1rem;
+            box-sizing: border-box;
+        }
+        button {
+            background-color: #4CAF50;
+            color: white;
+            border: none;
+            padding: 0.5rem 1rem;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+        button:hover {
+            background-color: #45a049;
+        }
+        .feedback-history {
+            margin-top: 2rem;
+        }
+        .feedback-item {
+            background: #fff;
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .feedback-header {
+            border-bottom: 1px solid #eee;
+            padding-bottom: 10px;
+            margin-bottom: 15px;
+        }
+        .feedback-header h3 {
+            margin: 0;
+            color: #333;
+        }
+        .feedback-header p {
+            margin: 5px 0;
+            color: #666;
+        }
+        .comments-section {
+            margin-top: 15px;
+            padding-top: 15px;
+            border-top: 1px solid #eee;
+        }
+        .comments-section h4 {
+            margin: 0 0 10px 0;
+            color: #333;
+        }
+        .comments-list {
+            margin-top: 10px;
+        }
+        .comment-item {
+            background: #f8f9fa;
+            border-radius: 6px;
+            padding: 12px;
+            margin-bottom: 10px;
+        }
+        .comment-header {
+            display: flex;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+        .comment-header strong {
+            margin-right: 8px;
+        }
+        .comment-role {
+            color: #666;
+            font-size: 0.9em;
+            margin-right: 8px;
+        }
+        .comment-date {
+            color: #999;
+            font-size: 0.9em;
+        }
+        .comment-content {
+            color: #333;
+            line-height: 1.4;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <div class="welcome">Welcome, <span id="student-name"></span></div>
+            <button class="logout" onclick="logout()">Logout</button>
+        </div>
+        
+        <h2>Your Courses</h2>
+        <div class="courses" id="courses-container"></div>
+
+        <div class="feedback-history">
+            <h2>Your Feedback History</h2>
+            <div id="feedback-history-container"></div>
+        </div>
+    </div>
+
+    <script>
+        // Check if user is logged in
+        const user = JSON.parse(localStorage.getItem('user'));
+        if (!user || user.role !== 'student') {
+            window.location.href = 'index.html';
+        }
+
+        document.getElementById('student-name').textContent = user.name;
+
+        // Fetch and display courses
+        async function fetchCourses() {
+            try {
+                const response = await fetch(`/api/student/${user.student_id}/courses`);
+                const courses = await response.json();
+                
+                const container = document.getElementById('courses-container');
+                container.innerHTML = courses.map(course => `
+                    <div class="course-card">
+                        <div class="course-title">${course.course_name}</div>
+                        <div class="course-info">
+                            <div>Code: ${course.course_code}</div>
+                            <div>Instructor: ${course.instructor_name}</div>
+                        </div>
+                        <div class="feedback-form">
+                            <div class="rating">
+                                <label>Rating:</label>
+                                <select id="rating-${course.course_id}">
+                                    <option value="1">1 - Poor</option>
+                                    <option value="2">2 - Fair</option>
+                                    <option value="3">3 - Good</option>
+                                    <option value="4">4 - Very Good</option>
+                                    <option value="5">5 - Excellent</option>
+                                </select>
+                            </div>
+                            <textarea id="comment-${course.course_id}" placeholder="Your feedback..."></textarea>
+                            <button onclick="submitFeedback(${course.course_id}, ${course.instructor_id})">Submit Feedback</button>
+                        </div>
+                    </div>
+                `).join('');
+            } catch (error) {
+                console.error('Error fetching courses:', error);
+            }
+        }
+
+        // Submit feedback
+        async function submitFeedback(courseId, instructorId) {
+            const rating = document.getElementById(`rating-${courseId}`).value;
+            const comment = document.getElementById(`comment-${courseId}`).value;
+
+            try {
+                const response = await fetch('/api/feedback', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        student_id: user.student_id,
+                        course_id: courseId,
+                        instructor_id: instructorId,
+                        rating: parseInt(rating),
+                        comment
+                    })
+                });
+
+                if (response.ok) {
+                    alert('Feedback submitted successfully');
+                    fetchFeedbackHistory();
+                } else {
+                    const data = await response.json();
+                    alert(data.message || 'Error submitting feedback');
+                }
+            } catch (error) {
+                console.error('Error submitting feedback:', error);
+                alert('An error occurred while submitting feedback');
+            }
+        }
+
+        // Fetch feedback history using cursor
+        async function fetchFeedbackHistory() {
+            try {
+                const response = await fetch(`/api/student/${user.student_id}/feedback-cursor`);
+                const feedbacks = await response.json();
+                
+                const container = document.getElementById('feedback-history-container');
+                container.innerHTML = feedbacks.map(feedback => `
+                    <div class="feedback-item">
+                        <div class="feedback-header">
+                            <h3>${feedback.course_name}</h3>
+                            <p>Instructor: ${feedback.instructor_name}</p>
+                            <p>Rating: ${feedback.rating}/5</p>
+                            <p>Date: ${new Date(feedback.created_at).toLocaleDateString()}</p>
+                        </div>
+                        <div class="feedback-content">
+                            <p><strong>Your Feedback:</strong> ${feedback.comment || 'No comment provided'}</p>
+                            <div class="comments-section">
+                                <h4>Comments:</h4>
+                                <div id="comments-${feedback.feedback_id}" class="comments-list">
+                                    <!-- Comments will be loaded here -->
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `).join('');
+
+                // Load comments for each feedback using cursor
+                feedbacks.forEach(feedback => {
+                    loadComments(feedback.feedback_id);
+                });
+            } catch (error) {
+                console.error('Error fetching feedback history:', error);
+                container.innerHTML = '<p>Error loading feedback history</p>';
+            }
+        }
+
+        async function loadComments(feedbackId) {
+            try {
+                const response = await fetch(`/api/feedback/${feedbackId}/comments-cursor`);
+                const comments = await response.json();
+                
+                const commentsContainer = document.getElementById(`comments-${feedbackId}`);
+                if (comments.length === 0) {
+                    commentsContainer.innerHTML = '<p>No comments yet</p>';
+                    return;
+                }
+
+                commentsContainer.innerHTML = comments.map(comment => `
+                    <div class="comment-item">
+                        <div class="comment-header">
+                            <strong>${comment.commenter_name}</strong>
+                            <span class="comment-role">(${comment.commenter_role})</span>
+                            <span class="comment-date">${new Date(comment.created_at).toLocaleDateString()}</span>
+                        </div>
+                        <div class="comment-content">
+                            ${comment.comment}
+                        </div>
+                    </div>
+                `).join('');
+            } catch (error) {
+                console.error('Error loading comments:', error);
+                document.getElementById(`comments-${feedbackId}`).innerHTML = '<p>Error loading comments</p>';
+            }
+        }
+
+        // Logout
+        function logout() {
+            localStorage.removeItem('user');
+            window.location.href = 'index.html';
+        }
+
+        // Initialize
+        fetchCourses();
+        fetchFeedbackHistory();
+    </script>
+</body>
+</html> 

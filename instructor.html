@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Instructor Dashboard</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 0;
+            padding: 0;
+            background-color: #f5f5f5;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 2rem;
+        }
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 2rem;
+        }
+        .welcome {
+            font-size: 1.5rem;
+            color: #333;
+        }
+        .logout {
+            background-color: #f44336;
+            color: white;
+            border: none;
+            padding: 0.5rem 1rem;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+        .courses {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+            gap: 1rem;
+            margin-bottom: 2rem;
+        }
+        .course-card {
+            background-color: white;
+            padding: 1rem;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+        .course-title {
+            font-size: 1.2rem;
+            margin-bottom: 0.5rem;
+            color: #333;
+        }
+        .course-info {
+            color: #666;
+            margin-bottom: 1rem;
+        }
+        .feedback-list {
+            margin-top: 1rem;
+        }
+        .feedback-item {
+            border-top: 1px solid #eee;
+            padding: 1rem 0;
+        }
+        .feedback-header {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 0.5rem;
+        }
+        .feedback-rating {
+            color: #4CAF50;
+            font-weight: bold;
+        }
+        .feedback-comment {
+            color: #666;
+            margin-bottom: 0.5rem;
+        }
+        .comment-form {
+            margin-top: 1rem;
+        }
+        textarea {
+            width: 100%;
+            padding: 0.5rem;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            margin-bottom: 0.5rem;
+            box-sizing: border-box;
+        }
+        button {
+            background-color: #4CAF50;
+            color: white;
+            border: none;
+            padding: 0.5rem 1rem;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+        button:hover {
+            background-color: #45a049;
+        }
+        .performance {
+            background-color: white;
+            padding: 1rem;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+            margin-bottom: 2rem;
+        }
+        .performance-metrics {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+            gap: 1rem;
+            margin-top: 1rem;
+        }
+        .metric {
+            text-align: center;
+            padding: 1rem;
+            background-color: #f9f9f9;
+            border-radius: 4px;
+        }
+        .metric-value {
+            font-size: 1.5rem;
+            font-weight: bold;
+            color: #4CAF50;
+        }
+        .metric-label {
+            color: #666;
+            margin-top: 0.5rem;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <div class="welcome">Welcome, <span id="instructor-name"></span></div>
+            <button class="logout" onclick="logout()">Logout</button>
+        </div>
+
+        <div class="performance">
+            <h2>Your Performance</h2>
+            <div class="performance-metrics" id="performance-metrics"></div>
+        </div>
+        
+        <h2>Your Courses</h2>
+        <div class="courses" id="courses-container"></div>
+    </div>
+
+    <script>
+        // Check if user is logged in
+        const user = JSON.parse(localStorage.getItem('user'));
+        if (!user || user.role !== 'instructor') {
+            window.location.href = 'index.html';
+        }
+
+        document.getElementById('instructor-name').textContent = user.name;
+
+        // Fetch and display performance metrics
+        async function fetchPerformance() {
+            try {
+                const response = await fetch(`/api/instructor/${user.instructor_id}/performance`);
+                const performance = await response.json();
+                
+                const container = document.getElementById('performance-metrics');
+                container.innerHTML = performance.map(metric => `
+                    <div class="metric">
+                        <div class="metric-value">${metric.average_rating.toFixed(1)}</div>
+                        <div class="metric-label">Average Rating</div>
+                    </div>
+                    <div class="metric">
+                        <div class="metric-value">${metric.total_feedbacks}</div>
+                        <div class="metric-label">Total Feedbacks</div>
+                    </div>
+                    <div class="metric">
+                        <div class="metric-value">${metric.min_rating}</div>
+                        <div class="metric-label">Minimum Rating</div>
+                    </div>
+                    <div class="metric">
+                        <div class="metric-value">${metric.max_rating}</div>
+                        <div class="metric-label">Maximum Rating</div>
+                    </div>
+                `).join('');
+            } catch (error) {
+                console.error('Error fetching performance metrics:', error);
+            }
+        }
+
+        // Fetch and display courses
+        async function fetchCourses() {
+            try {
+                const response = await fetch(`/api/instructor/${user.instructor_id}/courses`);
+                const courses = await response.json();
+                
+                const container = document.getElementById('courses-container');
+                container.innerHTML = courses.map(course => `
+                    <div class="course-card">
+                        <div class="course-title">${course.course_name}</div>
+                        <div class="course-info">
+                            <div>Code: ${course.course_code}</div>
+                            <div>Students: ${course.total_students}</div>
+                        </div>
+                        <div class="feedback-list" id="feedback-list-${course.course_id}">
+                            <h3>Feedback</h3>
+                            <div class="feedback-items"></div>
+                        </div>
+                    </div>
+                `).join('');
+
+                // Fetch feedback for each course
+                courses.forEach(course => {
+                    fetchCourseFeedback(course.course_id);
+                });
+            } catch (error) {
+                console.error('Error fetching courses:', error);
+            }
+        }
+
+        // Fetch feedback for a specific course
+        async function fetchCourseFeedback(courseId) {
+            try {
+                const response = await fetch(`/api/course/${courseId}/feedback`);
+                const feedbacks = await response.json();
+                
+                const container = document.querySelector(`#feedback-list-${courseId} .feedback-items`);
+                container.innerHTML = feedbacks.map(feedback => `
+                    <div class="feedback-item">
+                        <div class="feedback-header">
+                            <div class="student-name">${feedback.student_name}</div>
+                            <div class="feedback-rating">Rating: ${feedback.rating}/5</div>
+                        </div>
+                        <div class="feedback-comment">${feedback.comment}</div>
+                        <div class="comment-form">
+                            <textarea id="comment-${feedback.feedback_id}" placeholder="Your response..."></textarea>
+                            <button onclick="submitComment(${feedback.feedback_id})">Submit Response</button>
+                        </div>
+                    </div>
+                `).join('');
+            } catch (error) {
+                console.error('Error fetching course feedback:', error);
+            }
+        }
+
+        // Submit comment
+        async function submitComment(feedbackId) {
+            const comment = document.getElementById(`comment-${feedbackId}`).value;
+
+            if (!comment.trim()) {
+                alert('Please enter a comment');
+                return;
+            }
+
+            try {
+                const response = await fetch(`/api/feedback/${feedbackId}/comments`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        instructor_id: user.instructor_id,
+                        comment: comment.trim()
+                    })
+                });
+
+                if (response.ok) {
+                    alert('Comment submitted successfully');
+                    // Refresh the feedback list
+                    fetchCourseFeedback(feedbackId);
+                } else {
+                    const data = await response.json();
+                    alert(data.message || 'Error submitting comment');
+                }
+            } catch (error) {
+                console.error('Error submitting comment:', error);
+                alert('An error occurred while submitting the comment');
+            }
+        }
+
+        // Logout
+        function logout() {
+            localStorage.removeItem('user');
+            window.location.href = 'index.html';
+        }
+
+        // Initialize
+        fetchPerformance();
+        fetchCourses();
+    </script>
+</body>
+</html> 
